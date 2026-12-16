@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
-import { FishMaid, type FishMaidAction } from './character/fishMaid';
+import { Live2DMaid, type FishMaidAction } from './character/live2dMaid';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (app) {
@@ -8,66 +8,38 @@ if (app) {
   scene.background = new THREE.Color(0xdbe7fb);
 
   const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 30);
-  camera.position.set(0, 0.62, 2.9);
-  camera.lookAt(0, 0.52, 0);
+  camera.position.set(0, 0.55, 2.85);
+  camera.lookAt(0, 0.55, 0);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   app.appendChild(renderer.domElement);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8fa6d8, 1.5));
-  const key = new THREE.DirectionalLight(0xffffff, 2.4);
-  key.position.set(-1.4, 2.6, 3.2);
-  key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.camera.left = -1;
-  key.shadow.camera.right = 1;
-  key.shadow.camera.top = 1.4;
-  key.shadow.camera.bottom = -1;
-  key.shadow.camera.near = 0.5;
-  key.shadow.camera.far = 8;
-  key.shadow.bias = -0.0005;
-  scene.add(key);
-  const fill = new THREE.DirectionalLight(0xdfe9ff, 1.1);
-  fill.position.set(2, 1.2, 2.2);
-  scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xbcd6ff, 1.4);
-  rim.position.set(0.5, 1.6, -2.5);
-  scene.add(rim);
-
-  // soft contact shadow + shadow-catching floor
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.55, 48), new THREE.ShadowMaterial({ opacity: 0.2 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = 0.001;
-  floor.receiveShadow = true;
-  scene.add(floor);
-
-  const blobTex = (() => {
+  // soft backdrop glow behind the character
+  const glowTex = (() => {
     const cv = document.createElement('canvas');
-    cv.width = cv.height = 128;
+    cv.width = cv.height = 256;
     const ctx = cv.getContext('2d')!;
-    const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-    g.addColorStop(0, 'rgba(40,60,110,0.42)');
-    g.addColorStop(1, 'rgba(40,60,110,0)');
+    const g = ctx.createRadialGradient(128, 128, 10, 128, 128, 126);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.55, 'rgba(226,238,255,0.55)');
+    g.addColorStop(1, 'rgba(219,231,251,0)');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 128, 128);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
+    ctx.fillRect(0, 0, 256, 256);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
   })();
-  const blob = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.95, 0.62),
-    new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }),
+  const glow = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.4, 2.4),
+    new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false }),
   );
-  blob.rotation.x = -Math.PI / 2;
-  blob.position.y = 0.002;
-  scene.add(blob);
+  glow.position.set(0, 0.58, -0.6);
+  scene.add(glow);
 
-  const maid = new FishMaid();
+  const maid = new Live2DMaid();
   scene.add(maid.root);
 
   const actions: Array<{ key: FishMaidAction; label: string }> = [
@@ -91,10 +63,15 @@ if (app) {
     const idx = ['1', '2', '3', '4'].indexOf(e.key);
     if (idx >= 0) maid.play(actions[idx].key);
   });
+  window.addEventListener('pointermove', (e) => {
+    const nx = (e.clientX / window.innerWidth) * 2 - 1;
+    const ny = (e.clientY / window.innerHeight) * 2 - 1;
+    maid.setPointer(nx, ny * -1);
+  });
 
   let shake = 0;
   maid.onImpact = () => {
-    shake = 0.035;
+    shake = 0.03;
   };
 
   let last = performance.now();
@@ -109,16 +86,16 @@ if (app) {
     }
     shake *= Math.pow(0.001, dt);
     camera.position.x = (Math.random() - 0.5) * shake;
-    camera.position.y = 0.62 + (Math.random() - 0.5) * shake;
-    camera.lookAt(0, 0.52, 0);
+    camera.position.y = 0.55 + (Math.random() - 0.5) * shake;
+    camera.lookAt(0, 0.55, 0);
     renderer.render(scene, camera);
     requestAnimationFrame(tick);
   };
 
   maid
-    .load('./models/fishmaid.glb')
+    .load('./models/fishmaid_2d.png')
     .then(() => {
-      (window as unknown as { __maid?: FishMaid; __ready?: boolean }).__maid = maid;
+      (window as unknown as { __maid?: Live2DMaid; __ready?: boolean }).__maid = maid;
       (window as unknown as { __ready?: boolean }).__ready = true;
       requestAnimationFrame(tick);
     })
