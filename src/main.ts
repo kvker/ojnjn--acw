@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import './style.css';
-import { Live2DMaid, type FishMaidAction } from './character/live2dMaid';
+import { AdultMaid, type FishMaidAction } from './character/adultMaid';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (app) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xdbe7fb);
 
-  const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 30);
-  camera.position.set(0, 0.55, 2.85);
-  camera.lookAt(0, 0.55, 0);
+  const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 40);
+  camera.position.set(0, 0.95, 4.7);
+  camera.lookAt(0, 0.86, 0);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -17,7 +17,16 @@ if (app) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   app.appendChild(renderer.domElement);
 
-  // soft backdrop glow behind the character
+  // lights for toon shading
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9fb2df, 1.35));
+  const key = new THREE.DirectionalLight(0xffffff, 2.0);
+  key.position.set(-1.6, 2.6, 3.2);
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0xdfe9ff, 0.6);
+  fill.position.set(2.2, 1.2, 2.4);
+  scene.add(fill);
+
+  // backdrop glow
   const glowTex = (() => {
     const cv = document.createElement('canvas');
     cv.width = cv.height = 256;
@@ -33,13 +42,40 @@ if (app) {
     return t;
   })();
   const glow = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.4, 2.4),
+    new THREE.PlaneGeometry(4.2, 4.2),
     new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false }),
   );
-  glow.position.set(0, 0.58, -0.6);
+  glow.position.set(0, 0.9, -1.5);
   scene.add(glow);
 
-  const maid = new Live2DMaid();
+  // contact shadow blob
+  const blobTex = (() => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const ctx = cv.getContext('2d')!;
+    const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    g.addColorStop(0, 'rgba(40,60,110,0.4)');
+    g.addColorStop(1, 'rgba(40,60,110,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const blob = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.2, 0.7),
+    new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }),
+  );
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.y = 0.002;
+  scene.add(blob);
+
+  const loading = document.createElement('div');
+  loading.className = 'loading';
+  loading.textContent = '加载模型中…';
+  app.appendChild(loading);
+
+  const maid = new AdultMaid();
   scene.add(maid.root);
 
   const actions: Array<{ key: FishMaidAction; label: string }> = [
@@ -63,11 +99,6 @@ if (app) {
     const idx = ['1', '2', '3', '4'].indexOf(e.key);
     if (idx >= 0) maid.play(actions[idx].key);
   });
-  window.addEventListener('pointermove', (e) => {
-    const nx = (e.clientX / window.innerWidth) * 2 - 1;
-    const ny = (e.clientY / window.innerHeight) * 2 - 1;
-    maid.setPointer(nx, ny * -1);
-  });
 
   let shake = 0;
   maid.onImpact = () => {
@@ -86,21 +117,23 @@ if (app) {
     }
     shake *= Math.pow(0.001, dt);
     camera.position.x = (Math.random() - 0.5) * shake;
-    camera.position.y = 0.55 + (Math.random() - 0.5) * shake;
-    camera.lookAt(0, 0.55, 0);
+    camera.position.y = 0.95 + (Math.random() - 0.5) * shake;
+    camera.lookAt(0, 0.86, 0);
     renderer.render(scene, camera);
     requestAnimationFrame(tick);
   };
 
   maid
-    .load('./models/fishmaid_2d.png')
+    .load('./models/adult_maid.glb')
     .then(() => {
-      (window as unknown as { __maid?: Live2DMaid; __ready?: boolean }).__maid = maid;
+      loading.remove();
+      (window as unknown as { __maid?: AdultMaid; __ready?: boolean }).__maid = maid;
       (window as unknown as { __ready?: boolean }).__ready = true;
       requestAnimationFrame(tick);
     })
     .catch((err) => {
-      console.error('fishmaid load failed', err);
+      loading.textContent = '模型加载失败';
+      console.error('adult maid load failed', err);
     });
 
   window.addEventListener('resize', () => {

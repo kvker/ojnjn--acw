@@ -39,3 +39,15 @@ canvas {
   transform: translateY(1px);
   background: #2f4ba0;
 }
+
+.loading {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1f2c58;
+  font-size: 16px;
+  font-family: -apple-system, 'PingFang SC', 'Helvetica Neue', sans-serif;
+  pointer-events: none;
+}
